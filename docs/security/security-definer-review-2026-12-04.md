@@ -71,3 +71,32 @@ The Supabase advisor also reported seven tables with RLS enabled but no policies
 `horse_listing_orders`, `listing_notification_jobs`, `mobile_devices`, `notification_worker_auth`, `push_delivery_diagnostics`, `security_audit_events`, and `user_roles`.
 
 A direct PostgreSQL privilege check found no SELECT/INSERT/UPDATE grants for `anon` or `authenticated` on these tables. This is a fail-closed configuration, not a public-read exposure. `horse_listing_orders`, `listing_notification_jobs`, `notification_worker_auth`, `push_delivery_diagnostics`, and `security_audit_events` are accessible to `service_role` for SELECT where needed. `mobile_devices` and `user_roles` did not show a service-role SELECT grant in the checked ACL; their current access path should be confirmed before changing grants or policies. Do not add broad policies just to silence the advisor.
+
+## Remediation prepared on the hardening branch
+
+A follow-up implementation is now prepared (not deployed):
+
+- The public `record_listing_view` RPC is revoked from `anon` and `authenticated`.
+- A new `record_listing_view_server` RPC is executable only by `service_role`.
+- The Next.js server action resolves the signed-in user from the server session, derives anonymous fingerprints server-side, and calls the new RPC using `createServiceClient()`.
+- A private RLS-enabled `listing_view_dedup` table uses an atomic upsert keyed by listing + viewer fingerprint to enforce the 24-hour deduplication window under concurrent requests.
+- Existing listing view rows, counter increments, seller self-view exclusion, and milestone notifications are retained.
+- Unit tests cover fingerprint stability and normalization.
+
+IP source: the app currently reads the first `x-forwarded-for` value. Vercel's official request-header documentation says Vercel overwrites this header with the connecting client's public IP to prevent spoofing. This is the intended trust boundary for this deployment. If SHABDIZ is later put behind an additional proxy/CDN, this assumption must be revalidated and the proxy chain configured safely.
+
+## Preconditions and verification before rollout
+
+- Confirm `SUPABASE_SERVICE_ROLE_KEY` is configured only as a server-side Vercel environment variable for the target deployment. The existing `createServiceClient()` helper throws if it is absent; the action fails closed and reports that it could not record the view.
+- Apply the new migration before deploying the updated server action. Deploying code first would cause RPC failures; applying the migration alone is safe for the current old app action only if old direct RPC access is not revoked until the new server action is deployed. Therefore rollout order must be coordinated; this branch migration currently revokes old access in the same migration and must not be applied ahead of the code deployment.
+- Run TypeScript, lint, unit tests, and build in CI.
+- Database integration tests must verify:
+  1. anon/authenticated cannot execute either the new server-only RPC or the old public RPC;
+  2. service_role can record one anonymous view;
+  3. a second view for the same listing/fingerprint within 24 hours returns false;
+  4. a different listing can record independently;
+  5. an authenticated viewer is deduplicated by user ID even if the fingerprint is null;
+  6. seller self-views and inactive listings return false;
+  7. milestones fire once at each threshold;
+  8. concurrent duplicate calls create exactly one view.
+- No live migration or deployment has been performed. The change exists only on `security/shabdiz-hardening`.
