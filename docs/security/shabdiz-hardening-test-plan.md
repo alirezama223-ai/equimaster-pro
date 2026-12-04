@@ -14,7 +14,7 @@ Scope: branch `security/shabdiz-hardening`. No production database or deployment
 - The visibility helper is executable by `anon` and `authenticated` because PostgreSQL checks function EXECUTE privileges when the public view is queried; it returns only a boolean visibility result.
 - Authenticated creators retain read access to their own pedigree records.
 - Existing administrator read/update policies and creator update policy are retained.
-- Creating or updating a breeding event now requires both:
+- Creating, updating, or deleting a breeding event now requires both:
   - the event's `created_by` to match the current user;
   - `can_manage_pedigree_horse_training(pedigree_horse_id)` to return true.
 
@@ -37,6 +37,7 @@ Run only against a disposable/staging database after the migration is reviewed.
 | Owner creates a breeding event for a horse they manage | Allowed |
 | User creates an event for another user's horse while setting their own `created_by` | Denied |
 | User updates their own event for a horse they no longer manage | Denied |
+| User deletes their own event for a horse they no longer manage | Denied |
 | User changes `created_by` to another user during update | Denied |
 
 ## Static review still required
