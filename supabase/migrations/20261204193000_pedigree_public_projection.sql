@@ -24,17 +24,17 @@ select
 from public.pedigree_horses ph
 where
   public.is_public_pedigree_horse(ph.id)
-  or ph.created_by = auth.uid()
-  or (auth.uid() is not null and public.is_admin());
+  or ph.created_by = auth.uid();
 
 revoke all on public.pedigree_horses_public from public;
 grant select on public.pedigree_horses_public to anon, authenticated;
 
--- Anonymous clients query the owner-controlled view only. Keep the helper
--- callable by authenticated sessions for the base-table RLS policy, but do not
--- expose it as an anonymous RPC boolean oracle.
-revoke execute on function public.is_public_pedigree_horse(uuid) from anon;
-grant execute on function public.is_public_pedigree_horse(uuid) to authenticated;
+-- PostgreSQL checks EXECUTE on functions referenced by a view against the
+-- invoking role, even when the view itself uses the owner's table privileges.
+-- Keep this narrowly scoped boolean predicate executable by anon so the public
+-- projection can be queried. It reveals only the same public-membership bit
+-- already observable by filtering this view on a known UUID.
+grant execute on function public.is_public_pedigree_horse(uuid) to anon, authenticated;
 
 -- The public app must read through the projection, not the base table.
 revoke select on public.pedigree_horses from anon;
