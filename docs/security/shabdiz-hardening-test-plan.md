@@ -53,3 +53,19 @@ Run only against a disposable/staging database after the migration is reviewed.
 - No production data has been changed.
 - No Vercel deployment or environment setting has been changed.
 - No staging project has been created; this plan assumes no additional budget.
+
+## Public pedigree projection permission checks
+
+PostgreSQL requires the invoking role to have EXECUTE on functions referenced by a view, even when the view uses the owner's privileges for underlying relations. The public projection calls `is_public_pedigree_horse(uuid)`; therefore anonymous SELECT would fail if EXECUTE were revoked from `anon`.
+
+The migration now explicitly grants this narrowly scoped predicate to `anon` and `authenticated`. It returns only a boolean indicating whether a supplied UUID belongs to the public pedigree graph; the public view already exposes that same membership by returning the corresponding row. The view no longer calls `is_admin()`, because the live database confirms that `anon` does not have EXECUTE on that function. Admin screens continue to use the protected base table and its existing admin RLS policy.
+
+The public/owner projection must be tested with actual `anon` and `authenticated` JWT roles after migration:
+- anonymous can SELECT public verified/listing/stallion roots and their ancestors through the view;
+- anonymous cannot SELECT the base table;
+- anonymous cannot see private user-created records or their private ancestors;
+- authenticated owner can SELECT their own private rows through the view;
+- admin can still read/update all rows through the base table;
+- public view does not expose `created_by`, `description`, or `external_reference`.
+
+Public breeding-candidate reads in `app/actions/breeding.ts` and `app/lib/breeding/candidate-search.ts` were also moved to `pedigree_horses_public`, so they continue to work after anonymous base-table SELECT is revoked.
