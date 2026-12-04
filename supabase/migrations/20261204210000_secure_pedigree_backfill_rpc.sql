@@ -16,8 +16,8 @@ create or replace function public.find_or_create_pedigree_horse(
   p_color text,
   p_country text,
   p_user_id uuid,
-  p_sire_id uuid,
-  p_dam_id uuid
+  p_sire_id uuid default null,
+  p_dam_id uuid default null
 )
 returns uuid
 language plpgsql
