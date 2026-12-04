@@ -64,3 +64,10 @@ The database ACL check showed the remaining reviewed SECURITY DEFINER functions 
 ## Status
 
 Review only. No fix to `record_listing_view` has been applied. A safe remediation needs a trusted server-side identity/rate-limit design and verification of Vercel proxy header behavior before code changes.
+
+## RLS advisor findings cross-check
+
+The Supabase advisor also reported seven tables with RLS enabled but no policies:
+`horse_listing_orders`, `listing_notification_jobs`, `mobile_devices`, `notification_worker_auth`, `push_delivery_diagnostics`, `security_audit_events`, and `user_roles`.
+
+A direct PostgreSQL privilege check found no SELECT/INSERT/UPDATE grants for `anon` or `authenticated` on these tables. This is a fail-closed configuration, not a public-read exposure. `horse_listing_orders`, `listing_notification_jobs`, `notification_worker_auth`, `push_delivery_diagnostics`, and `security_audit_events` are accessible to `service_role` for SELECT where needed. `mobile_devices` and `user_roles` did not show a service-role SELECT grant in the checked ACL; their current access path should be confirmed before changing grants or policies. Do not add broad policies just to silence the advisor.
