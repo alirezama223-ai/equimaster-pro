@@ -18,7 +18,7 @@ async function searchStrictMarePedigreeCandidates(
   const normalizedPattern = safeQuery.replace(/\s+/g, "%");
 
   const { data, error } = await supabase
-    .from("pedigree_horses")
+    .from("pedigree_horses_public")
     .select("id, name, sex, birth_year, studbook, registration_number, verified, sire_id, dam_id")
     .eq("sex", "mare")
     .or(
