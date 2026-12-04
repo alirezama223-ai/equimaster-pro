@@ -27,6 +27,8 @@ as $function$
 declare
   v_id uuid;
   v_normalized text;
+  v_verified boolean;
+  v_created_by uuid;
 begin
   v_normalized := public.normalize_pedigree_name_sql(p_name);
   if v_normalized = '' then
@@ -35,19 +37,28 @@ begin
 
   v_id := public.find_pedigree_match(p_name, p_sex, p_birth_year);
   if v_id is not null then
-    -- Never let one account's backfill mutate another account's
-    -- unverified pedigree record. Create a separate record instead.
-    update public.pedigree_horses
-    set
-      sire_id = coalesce(sire_id, p_sire_id),
-      dam_id = coalesce(dam_id, p_dam_id)
-    where id = v_id
-      and verified = false
-      and created_by = p_user_id;
+    select verified, created_by
+    into v_verified, v_created_by
+    from public.pedigree_horses
+    where id = v_id;
 
-    if found then
+    -- Verified records are canonical and must never be duplicated or changed.
+    if v_verified is true then
       return v_id;
     end if;
+
+    -- Only enrich an unverified record owned by the same account.
+    if v_created_by = p_user_id then
+      update public.pedigree_horses
+      set
+        sire_id = coalesce(sire_id, p_sire_id),
+        dam_id = coalesce(dam_id, p_dam_id)
+      where id = v_id;
+      return v_id;
+    end if;
+
+    -- An unverified record belonging to another account is left untouched;
+    -- a separate account-scoped record is created below.
   end if;
 
   insert into public.pedigree_horses (
