@@ -27,7 +27,7 @@ async function canReadPedigreeRecord(
   pedigreeId: string
 ): Promise<boolean> {
   const { data } = await supabase
-    .from("pedigree_horses")
+    .from("pedigree_horses_public")
     .select("id")
     .eq("id", pedigreeId)
     .maybeSingle();
@@ -123,7 +123,7 @@ export async function getBreedingCandidateById(pedigreeId: string) {
 
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("pedigree_horses")
+    .from("pedigree_horses_public")
     .select("id, name, sex, birth_year, studbook, registration_number, verified, sire_id, dam_id")
     .eq("id", pedigreeId)
     .maybeSingle();
@@ -135,17 +135,17 @@ export async function getBreedingCandidateById(pedigreeId: string) {
   const horse = rowToPedigreeHorse(data as Record<string, unknown>);
   const [{ data: sire }, { data: dam }] = await Promise.all([
     horse.sireId
-      ? supabase.from("pedigree_horses").select("name, sire_id").eq("id", horse.sireId).maybeSingle()
+      ? supabase.from("pedigree_horses_public").select("name, sire_id").eq("id", horse.sireId).maybeSingle()
       : Promise.resolve({ data: null }),
     horse.damId
-      ? supabase.from("pedigree_horses").select("name, sire_id").eq("id", horse.damId).maybeSingle()
+      ? supabase.from("pedigree_horses_public").select("name, sire_id").eq("id", horse.damId).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
 
   let damSireName: string | null = null;
   if (dam?.sire_id) {
     const { data: damSire } = await supabase
-      .from("pedigree_horses")
+      .from("pedigree_horses_public")
       .select("name")
       .eq("id", dam.sire_id as string)
       .maybeSingle();
@@ -283,7 +283,7 @@ export async function getSavedBreedingAnalyses(): Promise<{
   ];
 
   const { data: pedigreeRows } = await supabase
-    .from("pedigree_horses")
+    .from("pedigree_horses_public")
     .select("id, name")
     .in("id", pedigreeIds);
 
