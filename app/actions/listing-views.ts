@@ -1,7 +1,10 @@
 "use server";
 
 import { headers } from "next/headers";
-import { hashClientIp, normalizeUserAgent } from "@/app/lib/listing-views/fingerprint";
+import {
+  createListingViewFingerprint,
+  normalizeUserAgent,
+} from "@/app/lib/listing-views/fingerprint";
 import { getClientIp } from "@/app/lib/security/request-context";
 import { createClient } from "@/app/lib/supabase/server";
 import { createServiceClient } from "@/app/lib/supabase/service";
@@ -11,20 +14,22 @@ export async function recordListingView(listingId: string): Promise<{ recorded: 
     return { recorded: false, error: "Invalid listing." };
   }
 
-  // Resolve identity from the authenticated server session, never from action input.
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  // Vercel overwrites x-forwarded-for with the connecting client's public IP.
-  // The fingerprint is computed server-side and never accepted from the browser.
-  const headerStore = await headers();
-  const ip = await getClientIp();
-  const userAgent = normalizeUserAgent(headerStore.get("user-agent"));
-  const fingerprint = user ? null : hashClientIp(`${ip}\n${userAgent}`);
-
   try {
+    // Resolve identity from the authenticated server session, never from action input.
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    // Vercel overwrites x-forwarded-for with the connecting client's public IP.
+    // The fingerprint is keyed server-side and never accepted from the browser.
+    const headerStore = await headers();
+    const ip = await getClientIp();
+    const userAgent = normalizeUserAgent(headerStore.get("user-agent"));
+    const fingerprint = user
+      ? null
+      : createListingViewFingerprint(`${ip}\n${userAgent}`);
+
     const service = createServiceClient();
     const { data, error } = await service.rpc("record_listing_view_server", {
       p_listing_id: listingId,
