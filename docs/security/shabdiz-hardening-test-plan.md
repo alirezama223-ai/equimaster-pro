@@ -9,6 +9,9 @@ Scope: branch `security/shabdiz-hardening`. No production database or deployment
   - the pedigree root linked to an active, non-expired horse listing;
   - the pedigree root linked to an active stallion profile;
   - sire/dam ancestors reachable from those public roots.
+- Anonymous clients read only through `pedigree_horses_public`, a security-barrier view exposing the public pedigree fields needed by search/profile pages. It omits `created_by`, free-text `description`, and `external_reference`.
+- Anonymous SELECT on the base `pedigree_horses` table is revoked; authenticated owner/admin workflows continue to use the base table under RLS.
+- The visibility helper is not executable as an anonymous RPC; authenticated execution remains for base-table RLS evaluation.
 - Authenticated creators retain read access to their own pedigree records.
 - Existing administrator read/update policies and creator update policy are retained.
 - Creating or updating a breeding event now requires both:
@@ -24,7 +27,10 @@ Run only against a disposable/staging database after the migration is reviewed.
 | Anonymous reads a verified pedigree record | Allowed |
 | Anonymous reads a record attached to an active, unexpired horse listing | Allowed |
 | Anonymous reads an ancestor of a public listing/stallion/verified record | Allowed |
-| Anonymous reads an unrelated, unverified user-created record | Denied |
+| Anonymous reads an unrelated, unverified user-created record through the public view | Denied / no row |
+| Anonymous selects directly from the base `pedigree_horses` table | Permission denied |
+| Anonymous calls `is_public_pedigree_horse(uuid)` as an RPC | Permission denied |
+| Anonymous selects `created_by`, `description`, or `external_reference` from the public view | Columns are not exposed |
 | Signed-in creator reads their own unverified record | Allowed |
 | Another signed-in user reads that unverified record | Denied |
 | Admin reads any pedigree record | Allowed |
@@ -35,8 +41,9 @@ Run only against a disposable/staging database after the migration is reviewed.
 
 ## Static review still required
 
-- Confirm every public pedigree page and search path uses the expected Supabase client context and handles RLS-filtered results.
-- Review whether the public pedigree fields exposed by the table are appropriate; the current RLS change is row-level and does not narrow columns on publicly visible records.
+- Confirm every public pedigree page and search path uses `pedigree_horses_public` and handles filtered results.
+- Verify the view owner is a trusted database role and that its predicate remains the only public/owner/admin row gate; do not mark the view `security_invoker` without redesigning base-table grants and RLS.
+- Review whether `registration_number`, `normalized_name`, and the other projected fields are appropriate for public display in all supported countries.
 - Confirm the helper `can_manage_pedigree_horse_training` remains aligned with the product's actual horse-management relationships.
 - Run TypeScript/lint/build and the database tests above before considering a pull request ready.
 
