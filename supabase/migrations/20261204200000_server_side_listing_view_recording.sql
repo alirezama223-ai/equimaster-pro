@@ -105,5 +105,5 @@ $function$;
 revoke all on function public.record_listing_view_server(uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.record_listing_view_server(uuid, uuid, text) to service_role;
 
--- Prevent direct caller-supplied fingerprints from bypassing the server-side gate.
-revoke execute on function public.record_listing_view(uuid, uuid, text, text) from public, anon, authenticated;
+-- Keep the legacy RPC temporarily during rollout. It is revoked only after the
+-- server action using record_listing_view_server has been deployed and verified.
