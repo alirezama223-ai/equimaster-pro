@@ -111,3 +111,27 @@ The base-table SELECT policy also permits an authenticated user to read a privat
 | Unrelated authenticated user reads that private horse from the base table | Denied |
 | Anonymous user reads that private horse from the public projection | Denied / no row |
 | Training horse list and session detail can resolve the managed horse name | Allowed |
+
+## Guest fingerprint secret and rate limiting
+
+Guest listing-view fingerprints now use HMAC-SHA-256 with the server-only
+`LISTING_VIEW_FINGERPRINT_SECRET`, rather than an unkeyed SHA-256 digest.
+Configure this variable in the Vercel Preview and Production environments before
+deploying the server action. Generate a value with:
+
+```bash
+openssl rand -hex 32
+```
+
+Use a different value for Preview and Production, keep it stable across all
+instances in each environment, and never expose it through a `NEXT_PUBLIC_*`
+variable or commit it to the repository. If it is missing or shorter than 32
+bytes, guest view recording fails safely rather than falling back to an
+unkeyed fingerprint. Rotating it changes guest fingerprints and resets the
+effective 24-hour deduplication identity for guests.
+
+A distributed rate limiter is not included in this branch: the repository does
+not currently configure a shared Redis/Upstash/Vercel KV provider. Do not treat
+the 24-hour deduplication as rate limiting. Add a shared provider-backed limiter
+as a separate change once its service and credentials are selected; an
+in-memory limiter is not suitable for serverless deployments.
