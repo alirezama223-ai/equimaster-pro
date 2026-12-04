@@ -24,7 +24,7 @@ select
 from public.pedigree_horses ph
 where
   public.is_public_pedigree_horse(ph.id)
-  or ph.created_by = auth.uid();
+  or (auth.uid() is not null and ph.created_by = auth.uid());
 
 revoke all on public.pedigree_horses_public from public;
 grant select on public.pedigree_horses_public to anon, authenticated;
