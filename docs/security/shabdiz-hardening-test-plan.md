@@ -11,7 +11,7 @@ Scope: branch `security/shabdiz-hardening`. No production database or deployment
   - sire/dam ancestors reachable from those public roots.
 - Anonymous clients read only through `pedigree_horses_public`, a security-barrier view exposing the public pedigree fields needed by search/profile pages. It omits `created_by`, free-text `description`, and `external_reference`.
 - Anonymous SELECT on the base `pedigree_horses` table is revoked; authenticated owner/admin workflows continue to use the base table under RLS.
-- The visibility helper is not executable as an anonymous RPC; authenticated execution remains for base-table RLS evaluation.
+- The visibility helper is executable by `anon` and `authenticated` because PostgreSQL checks function EXECUTE privileges when the public view is queried; it returns only a boolean visibility result.
 - Authenticated creators retain read access to their own pedigree records.
 - Existing administrator read/update policies and creator update policy are retained.
 - Creating or updating a breeding event now requires both:
@@ -29,7 +29,7 @@ Run only against a disposable/staging database after the migration is reviewed.
 | Anonymous reads an ancestor of a public listing/stallion/verified record | Allowed |
 | Anonymous reads an unrelated, unverified user-created record through the public view | Denied / no row |
 | Anonymous selects directly from the base `pedigree_horses` table | Permission denied |
-| Anonymous calls `is_public_pedigree_horse(uuid)` as an RPC | Permission denied |
+| Anonymous calls `is_public_pedigree_horse(uuid)` as an RPC | Returns only whether the supplied UUID is in the public pedigree graph; it exposes no row fields |
 | Anonymous selects `created_by`, `description`, or `external_reference` from the public view | Columns are not exposed |
 | Signed-in creator reads their own unverified record | Allowed |
 | Another signed-in user reads that unverified record | Denied |
