@@ -41,7 +41,7 @@ Run only against a disposable/staging database after the migration is reviewed.
 
 ## Static review still required
 
-- Confirm every public pedigree page and search path uses `pedigree_horses_public` and handles filtered results.
+- Confirm every public pedigree page and search path uses `pedigree_horses_public` and handles filtered results. The branch review also switched Stallion Match mare search, recommendation visibility checks, and pedigree-graph ancestor loading to the public projection; test these paths for both public verified records and a signed-in user's own private records.
 - Verify the view owner is a trusted database role and that its predicate remains the only public/owner/admin row gate; do not mark the view `security_invoker` without redesigning base-table grants and RLS.
 - Review whether `registration_number`, `normalized_name`, and the other projected fields are appropriate for public display in all supported countries.
 - Confirm the helper `can_manage_pedigree_horse_training` remains aligned with the product's actual horse-management relationships.
