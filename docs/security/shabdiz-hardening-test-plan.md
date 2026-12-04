@@ -97,3 +97,17 @@ before comparing `created_by` with the current user. This prevents SQL's NULL eq
 semantics from accidentally treating an anonymous caller as the owner of any row whose
 `created_by` is NULL. A read-only check of the current production table found zero rows
 with a NULL `created_by`, but the predicate is guarded for future data as well.
+
+
+## Private training access after public pedigree restriction
+
+The base-table SELECT policy also permits an authenticated user to read a private pedigree horse when `can_manage_pedigree_horse_training(id)` confirms a current management relationship. This preserves training workflows for horses linked to the user's own listing, stallion, or breeder relationship even when the horse is not a public root.
+
+| Case | Expected result |
+|---|---|
+| Owner reads a private pedigree horse linked to their own listing | Allowed |
+| Owner reads a private pedigree horse linked to their own stallion profile, including an inactive profile | Allowed |
+| Breeder owner reads a horse linked to a stallion owned through their breeder relationship | Allowed |
+| Unrelated authenticated user reads that private horse from the base table | Denied |
+| Anonymous user reads that private horse from the public projection | Denied / no row |
+| Training horse list and session detail can resolve the managed horse name | Allowed |
