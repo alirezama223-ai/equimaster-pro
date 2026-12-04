@@ -69,3 +69,21 @@ The public/owner projection must be tested with actual `anon` and `authenticated
 - public view does not expose `created_by`, `description`, or `external_reference`.
 
 Public breeding-candidate reads in `app/actions/breeding.ts` and `app/lib/breeding/candidate-search.ts` were also moved to `pedigree_horses_public`, so they continue to work after anonymous base-table SELECT is revoked.
+
+
+## Safe rollout sequence — listing view recording
+
+The legacy client-callable RPC must not be revoked in the same migration that introduces
+the server-only replacement. Use this sequence to avoid a period where the currently
+deployed app cannot record listing views:
+
+1. Apply the additive database migrations, including creation of
+   `record_listing_view_server`, while retaining the legacy RPC.
+2. Deploy the application server action that calls `record_listing_view_server`.
+3. Verify authenticated and anonymous listing views are recorded once, seller self-views
+   are ignored, and 24-hour deduplication plus milestone notifications behave as expected.
+4. Only after verification, apply
+   `20261204220000_revoke_legacy_listing_view_rpc.sql` to revoke direct client execution
+   of the legacy RPC.
+
+Do not run step 1 or step 4 against production as part of this branch-only audit.
