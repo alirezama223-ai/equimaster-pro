@@ -30,6 +30,12 @@ where
 revoke all on public.pedigree_horses_public from public;
 grant select on public.pedigree_horses_public to anon, authenticated;
 
+-- Anonymous clients query the owner-controlled view only. Keep the helper
+-- callable by authenticated sessions for the base-table RLS policy, but do not
+-- expose it as an anonymous RPC boolean oracle.
+revoke execute on function public.is_public_pedigree_horse(uuid) from anon;
+grant execute on function public.is_public_pedigree_horse(uuid) to authenticated;
+
 -- The public app must read through the projection, not the base table.
 revoke select on public.pedigree_horses from anon;
 
