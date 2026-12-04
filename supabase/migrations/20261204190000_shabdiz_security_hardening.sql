@@ -102,4 +102,14 @@ with check (
   and public.can_manage_pedigree_horse_training(pedigree_horse_id)
 );
 
+drop policy if exists horse_breeding_events_owner_delete on public.horse_breeding_events;
+create policy horse_breeding_events_owner_delete
+on public.horse_breeding_events
+for delete
+to authenticated
+using (
+  created_by = (select auth.uid())
+  and public.can_manage_pedigree_horse_training(pedigree_horse_id)
+);
+
 notify pgrst, 'reload schema';
