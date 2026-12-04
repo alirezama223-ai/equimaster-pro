@@ -87,3 +87,12 @@ deployed app cannot record listing views:
    of the legacy RPC.
 
 Do not run step 1 or step 4 against production as part of this branch-only audit.
+
+
+## Anonymous-view NULL identity guard
+
+The owner branch of the public projection explicitly requires `auth.uid() is not null`
+before comparing `created_by` with the current user. This prevents SQL's NULL equality
+semantics from accidentally treating an anonymous caller as the owner of any row whose
+`created_by` is NULL. A read-only check of the current production table found zero rows
+with a NULL `created_by`, but the predicate is guarded for future data as well.
