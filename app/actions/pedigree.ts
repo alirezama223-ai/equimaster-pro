@@ -273,7 +273,7 @@ export async function searchBloodlines(input: {
   const damRows = damSireIds.length
     ? (
         await supabase
-          .from("pedigree_horses")
+          .from("pedigree_horses_public")
           .select("id, sire_id")
           .in("id", damSireIds)
       ).data ?? []
