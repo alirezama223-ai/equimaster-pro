@@ -20,7 +20,7 @@ export async function enrichCandidatesWithPedigreeMetadata(
   if (pedigreeIds.length === 0) return candidates;
 
   const { data: pedigreeRows } = await supabase
-    .from("pedigree_horses")
+    .from("pedigree_horses_public")
     .select("id, name, sex, birth_year, studbook, registration_number, verified, sire_id, dam_id")
     .in("id", pedigreeIds);
 
@@ -37,7 +37,7 @@ export async function enrichCandidatesWithPedigreeMetadata(
   const relatedNames = new Map<string, string>();
   if (relatedIds.length > 0) {
     const { data: relatedRows } = await supabase
-      .from("pedigree_horses")
+      .from("pedigree_horses_public")
       .select("id, name, sire_id")
       .in("id", [...new Set(relatedIds)]);
 
@@ -50,7 +50,7 @@ export async function enrichCandidatesWithPedigreeMetadata(
   const damSireMap = new Map<string, string | null>();
   if (damIds.length > 0) {
     const { data: damRows } = await supabase
-      .from("pedigree_horses")
+      .from("pedigree_horses_public")
       .select("id, sire_id")
       .in("id", [...new Set(damIds)]);
 
@@ -109,7 +109,7 @@ export async function searchPedigreeHorseCandidates(
   const normalizedPattern = safeQuery.replace(/\s+/g, "%");
 
   let request = supabase
-    .from("pedigree_horses")
+    .from("pedigree_horses_public")
     .select("id, name, sex, birth_year, studbook, registration_number, verified, sire_id, dam_id")
     .in("sex", sex === "mare" ? ["mare", "unknown"] : ["stallion", "unknown"])
     .order("name", { ascending: true })

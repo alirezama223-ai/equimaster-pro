@@ -59,6 +59,7 @@ export default async function ListingPreviewPage({ params, searchParams }: Props
               listing={result.data}
               plans={plansResult.plans}
               paidOrder={billingResult.paidOrder}
+              freeOrder={billingResult.freeOrder}
               paymentStatus={
                 query.payment === "success" || query.payment === "cancelled"
                   ? query.payment

@@ -62,7 +62,7 @@ async function fetchPedigreeCoverImageMap(
 
 export async function getPedigreeHorseById(id: string) {
   const supabase = await createClient();
-  const { data, error } = await supabase.from("pedigree_horses").select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("pedigree_horses_public").select("*").eq("id", id).maybeSingle();
 
   if (error || !data) {
     return { horse: null, error: error?.message };
@@ -98,7 +98,7 @@ export async function getPedigreeProfile(id: string) {
 
   if (horse.sireId) {
     const { data } = await supabase
-      .from("pedigree_horses")
+      .from("pedigree_horses_public")
       .select("name")
       .eq("id", horse.sireId)
       .maybeSingle();
@@ -107,7 +107,7 @@ export async function getPedigreeProfile(id: string) {
 
   if (horse.damId) {
     const { data } = await supabase
-      .from("pedigree_horses")
+      .from("pedigree_horses_public")
       .select("name")
       .eq("id", horse.damId)
       .maybeSingle();
@@ -226,7 +226,7 @@ export async function searchBloodlines(input: {
   }
 
   let request = supabase
-    .from("pedigree_horses")
+    .from("pedigree_horses_public")
     .select("id, name, sex, birth_year, studbook, registration_number, verified, sire_id, dam_id")
     .order("name", { ascending: true })
     .limit(50);
@@ -260,7 +260,7 @@ export async function searchBloodlines(input: {
 
   if (uniqueRelatedIds.length > 0) {
     const { data: relatedRows } = await supabase
-      .from("pedigree_horses")
+      .from("pedigree_horses_public")
       .select("id, name, sire_id")
       .in("id", uniqueRelatedIds);
 
@@ -273,7 +273,7 @@ export async function searchBloodlines(input: {
   const damRows = damSireIds.length
     ? (
         await supabase
-          .from("pedigree_horses")
+          .from("pedigree_horses_public")
           .select("id, sire_id")
           .in("id", damSireIds)
       ).data ?? []

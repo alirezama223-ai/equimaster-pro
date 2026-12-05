@@ -30,6 +30,7 @@ type Props = {
     plan_name: string;
     expires_at: string | null;
   } | null;
+  freeOrder: { plan_name: string; expires_at: string | null } | null;
   paymentStatus: "success" | "cancelled" | null;
 };
 
@@ -37,6 +38,7 @@ export default function HorseListingPreviewActions({
   listing,
   plans,
   paidOrder,
+  freeOrder,
   paymentStatus,
 }: Props) {
   const t = useTranslations("dashboard");
@@ -84,11 +86,12 @@ export default function HorseListingPreviewActions({
           listingId={listing.id}
           plans={plans}
           paidOrder={paidOrder}
+          freeOrder={freeOrder}
           paymentStatus={paymentStatus}
         />
       ) : null}
 
-      {isPaid && !isActive ? (
+      {(isPaid || freeOrder) && !isActive ? (
         <button
           type="button"
           onClick={handleRefresh}
