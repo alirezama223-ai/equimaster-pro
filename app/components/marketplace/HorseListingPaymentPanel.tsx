@@ -144,7 +144,7 @@ export default function HorseListingPaymentPanel({
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        {plans.map((plan) => {
+        {plans.filter((plan) => plan.slug !== "free_basic").map((plan) => {
           const selected = selectedPlan === plan.slug;
           const isRecommended = plan.slug === "professional";
           return (
