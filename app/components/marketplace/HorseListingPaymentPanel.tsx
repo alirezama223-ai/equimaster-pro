@@ -3,7 +3,7 @@
 import { Link } from "@/i18n/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
-import { createHorseListingCheckoutSession } from "@/app/actions/horse-listing-billing";
+import { createFreeHorseListingOrder, createHorseListingCheckoutSession } from "@/app/actions/horse-listing-billing";
 
 type Plan = {
   id: string;
@@ -25,6 +25,7 @@ type Props = {
     plan_name: string;
     expires_at: string | null;
   } | null;
+  freeOrder?: { plan_name: string; expires_at: string | null } | null;
   paymentStatus?: "success" | "cancelled" | null;
 };
 
@@ -32,15 +33,34 @@ export default function HorseListingPaymentPanel({
   listingId,
   plans,
   paidOrder = null,
+  freeOrder = null,
   paymentStatus = null,
 }: Props) {
   const t = useTranslations("listingBilling");
   const locale = useLocale();
-  const [selectedPlan, setSelectedPlan] = useState(plans[0]?.slug ?? "");
+  const [selectedPlan, setSelectedPlan] = useState(plans.find((plan) => plan.slug !== "free_basic")?.slug ?? "");
   const [agbAccepted, setAgbAccepted] = useState(false);
   const [rulesAccepted, setRulesAccepted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleFreeListing() {
+    if (!agbAccepted || !rulesAccepted) return;
+    setError(null);
+    setIsSubmitting(true);
+    try {
+      const result = await createFreeHorseListingOrder(listingId, agbAccepted, rulesAccepted);
+      if ("error" in result) {
+        setError(result.error);
+        return;
+      }
+      window.location.reload();
+    } catch {
+      setError("Unable to submit the free listing. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   async function handleCheckout() {
     if (!selectedPlan || !agbAccepted || !rulesAccepted) return;
@@ -69,15 +89,15 @@ export default function HorseListingPaymentPanel({
     }
   }
 
-  if (paidOrder) {
+  if (paidOrder || freeOrder) {
     return (
       <section className="rounded-3xl border border-emerald-500/20 bg-emerald-500/10 p-6 sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">{t("statusPaid")}</p>
-        <h2 className="mt-2 text-2xl font-black text-white">{paidOrder.plan_name}</h2>
-        <p className="mt-3 text-gray-300">{t("paymentSuccess")}</p>
-        {paidOrder.expires_at ? (
+        <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">{freeOrder ? "Free listing submitted" : t("statusPaid")}</p>
+        <h2 className="mt-2 text-2xl font-black text-white">{freeOrder?.plan_name ?? paidOrder?.plan_name}</h2>
+        <p className="mt-3 text-gray-300">{freeOrder ? "Your free listing is waiting for moderation. No payment was taken." : t("paymentSuccess")}</p>
+        {(freeOrder?.expires_at ?? paidOrder?.expires_at) ? (
           <p className="mt-2 text-sm text-gray-400">
-            {t("duration")}: {new Date(paidOrder.expires_at).toLocaleDateString()}
+            {t("duration")}: {new Date((freeOrder?.expires_at ?? paidOrder?.expires_at) as string).toLocaleDateString()}
           </p>
         ) : null}
       </section>
@@ -107,6 +127,21 @@ export default function HorseListingPaymentPanel({
           {error}
         </div>
       ) : null}
+
+      <div className="mb-6 rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 className="text-lg font-bold text-white">Basic — Free</h3>
+            <p className="mt-1 text-sm text-gray-400">Standard visibility for 30 days, subject to moderation.</p>
+            <p className="mt-2 text-sm text-gray-300">One active free listing per seller.</p>
+          </div>
+          <span className="text-2xl font-black text-emerald-300">€0</span>
+        </div>
+        <button type="button" onClick={handleFreeListing} disabled={isSubmitting || !agbAccepted || !rulesAccepted}
+          className="mt-4 w-full rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-5 py-3 font-bold text-emerald-100 hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-50">
+          Submit free listing
+        </button>
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
         {plans.map((plan) => {
