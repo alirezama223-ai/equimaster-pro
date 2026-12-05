@@ -181,6 +181,10 @@ export async function createHorseListingCheckoutSession(
   marketplaceRulesAccepted: boolean,
   locale: string
 ): Promise<{ url: string } | { error: string }> {
+  if (planSlug === "free_basic") {
+    return { error: "Use the free listing submission instead of Stripe checkout." };
+  }
+
   if (!isStripeConfigured()) {
     return { error: "Stripe billing is not configured yet." };
   }
