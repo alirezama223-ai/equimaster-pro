@@ -299,8 +299,6 @@ export async function moderateAdminListingAdvanced(
 
   let patch: Record<string, unknown> = {};
   switch (action) {
-    case "approve":
-      break;
     case "reject":
       patch = { status: "archived", rejection_reason: reason?.trim() || "Rejected by admin." };
       break;
