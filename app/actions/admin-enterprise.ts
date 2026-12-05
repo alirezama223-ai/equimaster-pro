@@ -277,10 +277,29 @@ export async function moderateAdminListingAdvanced(
     return { success: true as const };
   }
 
+  if (action === "approve") {
+    const { error } = await auth.supabase.rpc("moderate_horse_listing", {
+      p_listing_id: listingId,
+      p_to_status: "active",
+      p_reason: null,
+    });
+    if (error) return { error: error.message };
+
+    const { error: visibilityError } = await auth.supabase
+      .from("horse_listings")
+      .update({ rejection_reason: null, hidden: false })
+      .eq("id", listingId);
+    if (visibilityError) return { error: visibilityError.message };
+
+    revalidateEnterprisePaths();
+    revalidatePath("/marketplace");
+    revalidatePath("/horses");
+    return { success: true as const };
+  }
+
   let patch: Record<string, unknown> = {};
   switch (action) {
     case "approve":
-      patch = { status: "active", published_at: new Date().toISOString(), rejection_reason: null, hidden: false };
       break;
     case "reject":
       patch = { status: "archived", rejection_reason: reason?.trim() || "Rejected by admin." };
