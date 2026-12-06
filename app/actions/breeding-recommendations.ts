@@ -67,7 +67,7 @@ export async function runStallionRecommendationSearch(input: {
 
   const supabase = await createClient();
   const { data: readable } = await supabase
-    .from("pedigree_horses")
+    .from("pedigree_horses_public")
     .select("id")
     .eq("id", input.marePedigreeId)
     .maybeSingle();

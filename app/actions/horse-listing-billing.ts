@@ -64,6 +64,7 @@ export async function getHorseListingBillingState(listingId: string): Promise<{
     expires_at: string | null;
     paid_at: string | null;
   } | null;
+  freeOrder: { id: string; plan_name: string; expires_at: string | null } | null;
   error?: string;
 }> {
   const supabase = await createClient();
@@ -71,7 +72,7 @@ export async function getHorseListingBillingState(listingId: string): Promise<{
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) return { paidOrder: null, error: "Not authenticated." };
+  if (!user) return { paidOrder: null, freeOrder: null, error: "Not authenticated." };
 
   const { data: listing, error: listingError } = await supabase
     .from("horse_listings")
@@ -81,7 +82,7 @@ export async function getHorseListingBillingState(listingId: string): Promise<{
     .maybeSingle();
 
   if (listingError || !listing) {
-    return { paidOrder: null, error: "Listing not found." };
+    return { paidOrder: null, freeOrder: null, error: "Listing not found." };
   }
 
   const service = createServiceClient();
@@ -96,9 +97,27 @@ export async function getHorseListingBillingState(listingId: string): Promise<{
     .limit(1)
     .maybeSingle();
 
-  if (error) return { paidOrder: null, error: "Unable to load listing payment status." };
+  if (error) return { paidOrder: null, freeOrder: null, error: "Unable to load listing payment status." };
+
+  const { data: freeOrder, error: freeError } = await service
+    .from("horse_listing_orders")
+    .select("id, plan_name, expires_at")
+    .eq("listing_id", listingId)
+    .eq("buyer_user_id", user.id)
+    .eq("status", "free")
+    .gt("expires_at", new Date().toISOString())
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (freeError) return { paidOrder: null, freeOrder: null, error: "Unable to load free listing status." };
 
   return {
+    freeOrder: freeOrder ? {
+      id: String(freeOrder.id),
+      plan_name: String(freeOrder.plan_name),
+      expires_at: freeOrder.expires_at ? String(freeOrder.expires_at) : null,
+    } : null,
     paidOrder: order
       ? {
           id: String(order.id),
@@ -112,6 +131,49 @@ export async function getHorseListingBillingState(listingId: string): Promise<{
   };
 }
 
+export async function createFreeHorseListingOrder(
+  listingId: string,
+  agbAccepted: boolean,
+  marketplaceRulesAccepted: boolean
+): Promise<{ success: true } | { error: string }> {
+  if (!agbAccepted || !marketplaceRulesAccepted) {
+    return { error: "You must accept the AGB and Marketplace Rules before submitting." };
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "You must be signed in." };
+
+  const { data: listing, error: listingError } = await supabase
+    .from("horse_listings")
+    .select("id, status")
+    .eq("id", listingId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (listingError || !listing) return { error: "Listing not found." };
+  if (listing.status === "active") return { error: "This listing is already active." };
+
+  const { error } = await supabase.rpc("create_free_horse_listing_order", {
+    p_listing_id: listingId,
+    p_agb_version: HORSE_LISTING_AGB_VERSION,
+    p_rules_version: HORSE_LISTING_RULES_VERSION,
+  });
+
+  if (error) {
+    if (error.message.toLowerCase().includes("free listing already used")) {
+      return { error: "Your free listing has already been used and is still within its 30-day period." };
+    }
+    console.error("[horse-listing-billing] free listing request failed", error);
+    return { error: "Unable to submit the free listing. Please try again." };
+  }
+
+  revalidatePath(`/dashboard/seller/listings/${listingId}/preview`);
+  revalidatePath("/dashboard/seller");
+  revalidatePath("/admin/listings");
+  return { success: true };
+}
+
 export async function createHorseListingCheckoutSession(
   listingId: string,
   planSlug: string,
@@ -119,6 +181,10 @@ export async function createHorseListingCheckoutSession(
   marketplaceRulesAccepted: boolean,
   locale: string
 ): Promise<{ url: string } | { error: string }> {
+  if (planSlug === "free_basic") {
+    return { error: "Use the free listing submission instead of Stripe checkout." };
+  }
+
   if (!isStripeConfigured()) {
     return { error: "Stripe billing is not configured yet." };
   }

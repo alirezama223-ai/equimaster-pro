@@ -50,7 +50,7 @@ export function rowToPedigreeHorse(row: Record<string, unknown>): PedigreeHorse 
   return {
     id: String(row.id),
     name: String(row.name),
-    normalizedName: String(row.normalized_name),
+    normalizedName: typeof row.normalized_name === "string" ? row.normalized_name : normalizePedigreeName(String(row.name ?? "")),
     sex: allowed.includes(sex as PedigreeSex) ? (sex as PedigreeSex) : "unknown",
     birthYear: row.birth_year === null || row.birth_year === undefined ? null : Number(row.birth_year),
     breed: (row.breed as string | null) ?? null,
@@ -220,7 +220,7 @@ export async function findConservativePedigreeMatch(
   const registration = input.registrationNumber?.trim();
   if (registration) {
     const { data } = await supabase
-      .from("pedigree_horses")
+      .from("pedigree_horses_public")
       .select("id")
       .eq("registration_number", registration)
       .limit(1)
@@ -238,7 +238,7 @@ export async function findConservativePedigreeMatch(
 
   if (input.birthYear && input.sex && input.sex !== "unknown") {
     let query = supabase
-      .from("pedigree_horses")
+      .from("pedigree_horses_public")
       .select("id")
       .eq("normalized_name", normalized)
       .eq("birth_year", input.birthYear)
@@ -273,7 +273,7 @@ export async function loadPedigreeTree(
     const toFetch = frontier.filter((id) => !loaded.has(id) && !rowsMap.has(id));
 
     if (toFetch.length > 0) {
-      const { data } = await supabase.from("pedigree_horses").select("*").in("id", toFetch);
+      const { data } = await supabase.from("pedigree_horses_public").select("*").in("id", toFetch);
 
       for (const row of data ?? []) {
         const pedigreeRow = row as PedigreeHorseRow;
