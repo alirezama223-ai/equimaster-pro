@@ -54,8 +54,8 @@ begin
     raise exception 'not authenticated';
   end if;
 
-  if p_agb_version <> 'AGB-RC1-2026-09'
-     or p_rules_version <> 'MARKETPLACE-RULES-RC1-2026-09' then
+  if p_agb_version is distinct from 'AGB-RC1-2026-09'
+     or p_rules_version is distinct from 'MARKETPLACE-RULES-RC1-2026-09' then
     raise exception 'terms version mismatch';
   end if;
 
@@ -135,7 +135,7 @@ create or replace function public.moderate_horse_listing(
 returns public.horse_listings
 language plpgsql
 security definer
-set search_path to 'public'
+set search_path = ''
 as $function$
 declare
   v_listing public.horse_listings;
@@ -178,11 +178,27 @@ begin
   where id = p_listing_id
   returning * into v_listing;
 
-  insert into public.horse_listing_moderation_audit_log(listing_id, actor_user_id, from_status, to_status, reason)
-  values (p_listing_id, auth.uid(), v_from_status, p_to_status, nullif(trim(p_reason), ''));
+  insert into public.security_audit_events (
+    event_type, severity, actor_user_id, target_user_id, metadata
+  )
+  values (
+    'horse_listing_moderated',
+    'info',
+    auth.uid(),
+    v_listing.user_id,
+    jsonb_build_object(
+      'listing_id', p_listing_id,
+      'from_status', v_from_status,
+      'to_status', p_to_status,
+      'reason', nullif(trim(p_reason), '')
+    )
+  );
 
   return v_listing;
 end;
 $function$;
+
+revoke all on function public.moderate_horse_listing(uuid, text, text) from public, anon;
+grant execute on function public.moderate_horse_listing(uuid, text, text) to authenticated;
 
 notify pgrst, 'reload schema';
