@@ -178,20 +178,11 @@ begin
   where id = p_listing_id
   returning * into v_listing;
 
-  insert into public.security_audit_events (
-    event_type, severity, actor_user_id, target_user_id, metadata
+  insert into public.horse_listing_moderation_audit_log (
+    listing_id, actor_user_id, from_status, to_status, reason
   )
   values (
-    'horse_listing_moderated',
-    'info',
-    auth.uid(),
-    v_listing.user_id,
-    jsonb_build_object(
-      'listing_id', p_listing_id,
-      'from_status', v_from_status,
-      'to_status', p_to_status,
-      'reason', nullif(trim(p_reason), '')
-    )
+    p_listing_id, auth.uid(), v_from_status, p_to_status, nullif(trim(p_reason), '')
   );
 
   return v_listing;
